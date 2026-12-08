@@ -1,0 +1,273 @@
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StreamHub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0d10;--card:#17171c;--border:#2a2a30;--text:#f2f1ee;--dim:#a8a7ad;--accent:#7c5cff;--accent2:#ff4d3d;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;padding-bottom:40px}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px)) 0 max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif;margin:0}
+header{position:sticky;top:0;z-index:10;background:rgba(13,13,16,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--border);padding:14px 0;padding-top:calc(14px + env(safe-area-inset-top,0px))}
+header .wrap{display:flex;align-items:center;justify-content:space-between}
+.logo{font-weight:700;font-size:1.2rem}.logo span{color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text);font-weight:600;cursor:pointer;font-size:.9rem;text-decoration:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.twitch{background:#9146ff;border-color:#9146ff;color:#fff}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin:16px 0}
+.field{display:block;margin:10px 0;font-size:.85rem;color:var(--dim)}
+.field input{display:block;width:100%;margin-top:6px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit}
+.code{font-family:monospace;font-size:1.4rem;letter-spacing:2px;background:var(--bg);border:1px dashed var(--border);border-radius:8px;padding:8px 14px;display:inline-block}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.tabs{display:flex;gap:8px;margin:18px 0}
+.tab{padding:8px 14px;border-radius:999px;border:1px solid var(--border);cursor:pointer;color:var(--dim);font-weight:600;font-size:.85rem}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
+.tile{position:relative;border-radius:10px;overflow:hidden;background:#000;aspect-ratio:9/13;cursor:pointer;border:1px solid var(--border)}
+.tile video,.tile img{width:100%;height:100%;object-fit:cover}
+.tile .cap{position:absolute;left:0;right:0;bottom:0;padding:6px 8px;font-size:.72rem;background:linear-gradient(transparent,rgba(0,0,0,.8));color:#fff}
+.post{border-bottom:1px solid var(--border);padding:12px 0}
+.post small{color:var(--dim)}
+.fine{color:var(--dim);font-size:.85rem;margin:4px 0 0}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+#modal .box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;max-width:380px;width:100%;position:relative}
+#modal .x{position:absolute;top:10px;right:14px;background:none;border:none;color:var(--dim);font-size:1.3rem;cursor:pointer}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--card);border:1px solid var(--border);padding:10px 18px;border-radius:999px;font-size:.85rem;z-index:60}
+#loading{position:fixed;inset:0;z-index:999;background:var(--bg);display:flex;align-items:center;justify-content:center;transition:opacity .4s}
+#loading.out{opacity:0;pointer-events:none}
+#loading svg{width:120px;height:120px}
+.blink{animation:blk 2.6s ease-in-out infinite;transform-origin:center}
+@keyframes blk{0%,88%,100%{transform:scaleY(1)}92%{transform:scaleY(.1)}}
+[hidden]{display:none!important}
+</style>
+
+<div id="loading" aria-hidden="true">
+  <svg viewBox="0 0 200 200">
+    <circle cx="100" cy="100" r="92" fill="#7c5cff"/>
+    <ellipse class="blink" cx="68" cy="92" rx="11" ry="14" fill="#0d0d10"/>
+    <path d="M110 92 q14 12 28 0" stroke="#0d0d10" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M62 140 q38 26 76 0" stroke="#0d0d10" stroke-width="9" fill="none" stroke-linecap="round"/>
+  </svg>
+</div>
+
+<header><div class="wrap">
+  <div class="logo">Stream<span>Hub</span></div>
+  <button class="btn" id="auth-btn" hidden>Log in</button>
+</div></header>
+
+<div class="wrap">
+  <div class="tabs">
+    <div class="tab on" data-tab="feed">Feed</div>
+    <div class="tab" data-tab="me">My Hub</div>
+  </div>
+
+  <div id="tab-feed">
+    <div class="card" id="join-card">
+      <h3>Join a streamer</h3>
+      <p class="fine">Enter the code a streamer shared on Discord/their bio to follow them.</p>
+      <form id="join-form" class="row">
+        <input type="text" id="join-code" placeholder="CODE" maxlength="12" style="flex:1;min-width:120px;text-transform:uppercase;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+        <button class="btn primary" type="submit">Join</button>
+      </form>
+      <p class="fine" id="join-msg"></p>
+    </div>
+    <div id="feed-posts"></div>
+    <div class="grid" id="feed-media"></div>
+  </div>
+
+  <div id="tab-me" hidden>
+    <div class="card" id="not-logged" hidden><p class="fine" style="margin:0">Log in to get your streamer code and post updates.</p></div>
+    <div class="card" id="become-card" hidden>
+      <h3>Become a streamer</h3>
+      <p class="fine">Get a code to share so viewers can follow you here.</p>
+      <button class="btn primary" id="become-btn" style="margin-top:10px">Get my code</button>
+    </div>
+    <div class="card" id="code-card" hidden>
+      <h3>Your code</h3>
+      <div class="code" id="my-code">——</div>
+      <div class="row"><button class="btn" id="copy-code">Copy</button></div>
+    </div>
+    <div class="card" id="post-card" hidden>
+      <h3>Post an update</h3>
+      <form id="post-form">
+        <label class="field">Text (optional)<input type="text" id="post-text" maxlength="280" placeholder="Going live now..."></label>
+        <label class="field">Link (optional)<input type="url" id="post-link" placeholder="https://twitch.tv/you"></label>
+        <div class="row"><button class="btn primary" type="submit">Post</button></div>
+        <p class="fine" id="post-msg"></p>
+      </form>
+    </div>
+    <div class="card" id="upload-card" hidden>
+      <h3>Upload media</h3>
+      <p class="fine">Clips up to 50MB, images up to 8MB. Checked automatically before posting.</p>
+      <form id="up-form">
+        <label class="field">File<input type="file" id="up-file" accept="video/mp4,video/webm,video/quicktime,image/jpeg,image/png,image/gif,image/webp" required></label>
+        <label class="field">Title<input type="text" id="up-title" maxlength="60" placeholder="Clip title"></label>
+        <div class="row"><button class="btn primary" type="submit" id="up-go">Upload</button></div>
+        <p class="fine" id="up-msg"></p>
+      </form>
+    </div>
+    <div class="grid" id="my-media"></div>
+  </div>
+</div>
+
+<div id="modal" hidden><div class="box">
+  <button class="x" id="auth-x">×</button>
+  <h3 id="auth-title">Log in</h3>
+  <form id="auth-form">
+    <label class="field" id="f-name" hidden>Name<input id="auth-name" maxlength="20"></label>
+    <label class="field">Email<input id="auth-email" type="email"></label>
+    <label class="field">Password<input id="auth-pass" type="password" minlength="6"></label>
+    <div class="row"><button class="btn primary" type="submit">Continue</button></div>
+    <button type="button" class="btn twitch" id="auth-twitch" style="width:100%;justify-content:center;margin-top:10px">Continue with Twitch</button>
+    <p class="fine" id="auth-msg"></p>
+    <p class="fine"><a href="#" id="auth-switch" style="color:var(--accent)">New here? Make an account</a></p>
+  </form>
+</div></div>
+<div id="toast" hidden></div>
+
+<div id="player" hidden style="position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:70;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="max-width:420px;width:100%" id="player-body"></div>
+  <button id="player-x" style="position:absolute;top:16px;right:16px;background:none;border:none;color:#fff;font-size:1.6rem;cursor:pointer">×</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/nsfwjs@4.2.1/dist/nsfwjs.min.js"></script>
+<script>
+(function(){
+'use strict';
+/* Reuses the SAME Supabase project as your Rawvicious site, so accounts/streamer codes carry over. */
+var CONFIG={supabaseUrl:'https://ahvjsghtmviaamjoebod.supabase.co',supabaseAnonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFodmpzZ2h0bXZpYWFtam9lYm9kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NzEzNTgsImV4cCI6MjExMjI0NzM1OH0.yYEFOoH9IgiK0ikW1fM0pCQW24P3Oa0uHgeteGFe50A',bucket:'fan-uploads'};
+var $=function(i){return document.getElementById(i)};
+var sb=window.supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'streamhub-auth'}});
+var sess=null,prof=null,authMode='in';
+function toast(m){var t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(function(){t.hidden=true},3500)}
+function pub(p){return sb.storage.from(CONFIG.bucket).getPublicUrl(p).data.publicUrl}
+
+Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(t){
+  t.onclick=function(){
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on')});
+    t.classList.add('on');
+    $('tab-feed').hidden=t.dataset.tab!=='feed';$('tab-me').hidden=t.dataset.tab!=='me';
+    if(t.dataset.tab==='me')renderMe();else renderFeed();
+  };
+});
+
+function openAuth(mode){authMode=mode||'in';$('f-name').hidden=authMode!=='up';$('auth-title').textContent=authMode==='up'?'Make an account':'Log in';
+  $('auth-switch').textContent=authMode==='up'?'Already have one? Log in':'New here? Make an account';$('auth-msg').textContent='';$('modal').hidden=false}
+$('auth-x').onclick=function(){$('modal').hidden=true};
+$('modal').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
+$('auth-switch').onclick=function(e){e.preventDefault();openAuth(authMode==='in'?'up':'in')};
+$('auth-twitch').onclick=function(){sb.auth.signInWithOAuth({provider:'twitch',options:{redirectTo:location.origin+location.pathname}})};
+$('auth-form').addEventListener('submit',function(e){
+  e.preventDefault();var em=$('auth-email').value.trim(),p=$('auth-pass').value,n=$('auth-name').value.trim(),msg=$('auth-msg');
+  msg.textContent='One sec…';
+  var job=authMode==='in'?sb.auth.signInWithPassword({email:em,password:p}).then(function(r){if(r.error)throw new Error(r.error.message)}):
+    sb.auth.signUp({email:em,password:p,options:{data:{name:n||em.split('@')[0]}}}).then(function(r){if(r.error)throw new Error(r.error.message)});
+  job.then(function(){$('modal').hidden=true;$('auth-form').reset();toast('Welcome!')}).catch(function(er){msg.textContent=er.message||'Something went wrong.'});
+});
+$('auth-btn').onclick=function(){if(prof)sb.auth.signOut().then(function(){toast('Logged out')});else openAuth('in')};
+
+function loadProfile(){
+  if(!sess){prof=null;afterAuthChange();return Promise.resolve()}
+  return sb.from('profiles').select('name,is_streamer,invite_code').eq('id',sess.user.id).maybeSingle().then(function(r){
+    prof=r.data?{id:sess.user.id,name:r.data.name,isStreamer:!!r.data.is_streamer,code:r.data.invite_code||null}:{id:sess.user.id,name:(sess.user.user_metadata&&sess.user.user_metadata.name)||'You',isStreamer:false,code:null};
+    afterAuthChange();
+  }).catch(function(){});
+}
+sb.auth.onAuthStateChange(function(ev,s2){sess=s2;setTimeout(loadProfile,0)});
+function afterAuthChange(){
+  $('auth-btn').hidden=false;$('auth-btn').textContent=prof?('Hi, '+prof.name):'Log in';
+  if(!$('tab-me').hidden)renderMe();
+}
+
+function becomeStreamer(){return sb.rpc('become_streamer').then(function(r){if(r.error)throw new Error(r.error.message);return loadProfile()})}
+function joinCode(code){return sb.rpc('join_streamer',{the_code:(code||'').trim().toUpperCase()}).then(function(r){if(r.error)throw new Error(r.error.message);return r.data})}
+function addPost(text,link){return sb.from('posts').insert({streamer_id:sess.user.id,text:text?text.slice(0,280):null,link:link?link.slice(0,500):null}).then(function(r){if(r.error)throw new Error(r.error.message)})}
+function myFollowedIds(){
+  if(!sess)return Promise.resolve([]);
+  return sb.from('follows').select('streamer_id').eq('viewer_id',sess.user.id).then(function(r){
+    var ids=(r.data||[]).map(function(x){return x.streamer_id});
+    if(prof&&prof.isStreamer)ids.push(sess.user.id);
+    return ids;
+  });
+}
+function feedPosts(ids){if(!ids.length)return Promise.resolve([]);return sb.from('posts').select('id,streamer_id,text,link,created_at,profiles(name)').in('streamer_id',ids).order('created_at',{ascending:false}).limit(40).then(function(r){return r.data||[]})}
+function feedMedia(ids){if(!ids.length)return Promise.resolve([]);return sb.from('uploads').select('id,kind,title,path,user_id,created_at').in('user_id',ids).order('created_at',{ascending:false}).limit(60).then(function(r){return (r.data||[]).map(function(x){return{id:x.id,kind:x.kind,title:x.title,url:pub(x.path)}})})}
+function myMedia(){if(!sess)return Promise.resolve([]);return sb.from('uploads').select('id,kind,title,path').eq('user_id',sess.user.id).order('created_at',{ascending:false}).limit(60).then(function(r){return (r.data||[]).map(function(x){return{id:x.id,kind:x.kind,title:x.title,url:pub(x.path)}})})}
+
+function mediaTile(it){
+  var d=document.createElement('div');d.className='tile';
+  var m=it.kind==='clip'?document.createElement('video'):document.createElement('img');
+  if(it.kind==='clip'){m.muted=true;m.preload='metadata';m.src=it.url+'#t=0.5'}else{m.src=it.url;m.loading='lazy'}
+  d.appendChild(m);
+  var c=document.createElement('div');c.className='cap';c.textContent=it.title;d.appendChild(c);
+  d.onclick=function(){openPlayer(it)};
+  return d;
+}
+function openPlayer(it){var b=$('player-body');b.textContent='';var m=it.kind==='clip'?document.createElement('video'):document.createElement('img');
+  if(it.kind==='clip'){m.controls=true;m.autoplay=true;m.playsInline=true;m.style.width='100%'}else{m.style.maxWidth='100%'}
+  m.src=it.url;b.appendChild(m);$('player').hidden=false}
+$('player-x').onclick=function(){$('player').hidden=true;$('player-body').textContent=''};
+$('player').addEventListener('click',function(e){if(e.target===this){this.hidden=true;$('player-body').textContent=''}});
+
+function renderFeed(){
+  myFollowedIds().then(function(ids){
+    Promise.all([feedPosts(ids),feedMedia(ids)]).then(function(r){
+      var posts=r[0],media=r[1];
+      var pe=$('feed-posts');pe.textContent='';
+      if(!sess){var p=document.createElement('p');p.className='fine';p.textContent='Log in, then join a streamer with their code to see their posts and clips here.';pe.appendChild(p)}
+      else if(!posts.length){var p2=document.createElement('p');p2.className='fine';p2.textContent='No posts yet — join a streamer above.';pe.appendChild(p2)}
+      posts.forEach(function(it){
+        var d=document.createElement('div');d.className='post';
+        var h=document.createElement('strong');h.textContent=(it.profiles&&it.profiles.name)||'Streamer';d.appendChild(h);
+        if(it.text){var t=document.createElement('p');t.style.margin='4px 0 0';t.textContent=it.text;d.appendChild(t)}
+        if(it.link){var a=document.createElement('a');a.href=it.link;a.target='_blank';a.rel='noopener';a.textContent=it.link;a.style.color='var(--accent)';d.appendChild(document.createElement('br'));d.appendChild(a)}
+        pe.appendChild(d);
+      });
+      var ge=$('feed-media');ge.textContent='';media.forEach(function(it){ge.appendChild(mediaTile(it))});
+    });
+  });
+}
+function renderMe(){
+  $('not-logged').hidden=!!prof;
+  $('become-card').hidden=!prof||prof.isStreamer;
+  $('code-card').hidden=!prof||!prof.isStreamer;
+  $('post-card').hidden=!prof||!prof.isStreamer;
+  $('upload-card').hidden=!prof;
+  if(prof&&prof.isStreamer)$('my-code').textContent=prof.code||'——';
+  if(prof)myMedia().then(function(items){var ge=$('my-media');ge.textContent='';items.forEach(function(it){ge.appendChild(mediaTile(it))})});
+  else $('my-media').textContent='';
+}
+$('join-form').addEventListener('submit',function(e){
+  e.preventDefault();if(!prof){openAuth('in');return}
+  var code=$('join-code').value,msg=$('join-msg');
+  joinCode(code).then(function(){msg.textContent='';$('join-code').value='';toast('Joined!');renderFeed()}).catch(function(er){msg.textContent=er.message||'Could not join.'});
+});
+$('become-btn').onclick=function(){becomeStreamer().then(function(){toast('You are a streamer now!');renderMe()}).catch(function(er){toast(er.message||'Could not do that')})};
+$('copy-code').onclick=function(){var c=$('my-code').textContent;if(c&&c!=='——')navigator.clipboard&&navigator.clipboard.writeText(c).then(function(){toast('Code copied')}).catch(function(){})};
+$('post-form').addEventListener('submit',function(e){
+  e.preventDefault();var text=$('post-text').value.trim(),link=$('post-link').value.trim(),msg=$('post-msg');
+  addPost(text,link).then(function(){$('post-form').reset();msg.textContent='';toast('Posted!')}).catch(function(er){msg.textContent=er.message||'Could not post.'});
+});
+
+var MOD_MODEL=null,MOD_THRESHOLD=0.78;
+function modLoad(){if(!window.nsfwjs)return Promise.resolve(null);if(MOD_MODEL)return Promise.resolve(MOD_MODEL);return nsfwjs.load().then(function(m){MOD_MODEL=m;return m}).catch(function(){return null})}
+function modFrame(file,kind){return new Promise(function(resolve){
+  if(kind==='image'){var img=new Image(),u=URL.createObjectURL(file);img.onload=function(){URL.revokeObjectURL(u);resolve(img)};img.onerror=function(){URL.revokeObjectURL(u);resolve(null)};img.src=u;return}
+  var v=document.createElement('video');v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(file);
+  v.onloadeddata=function(){try{v.currentTime=Math.min(0.5,(v.duration||1)/2)}catch(e){resolve(v)}};v.onseeked=function(){resolve(v)};v.onerror=function(){resolve(null)};
+  setTimeout(function(){resolve(v)},2500);
+})}
+function modCheck(file,kind){return modLoad().then(function(model){if(!model)return{blocked:false};return modFrame(file,kind).then(function(el){if(!el)return{blocked:false};
+  return model.classify(el).then(function(preds){var bad=preds.find(function(p){return(p.className==='Porn'||p.className==='Hentai')&&p.probability>MOD_THRESHOLD});return{blocked:!!bad}}).catch(function(){return{blocked:false}})})}).catch(function(){return{blocked:false}})}
+
+var EXT={'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov','image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp'};
+var CLIPOK=['video/mp4','video/webm','video/quicktime'],IMGOK=['image/jpeg','image/png','image/gif','image/webp'];
+function shrink(file){return new Promise(function(resolve){
+  if(file.type==='image/gif')return resolve(file);
+  var img=new Image(),u=URL.createObjectURL(file);
+  img.onload=function(){try{var r=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(function(b){URL.revokeObjectURL(u);resolve(b||file)},'image/jpeg',0.85)}catch(e){URL.revokeObjectURL(u);resolve(file)}};
+  img.onerror=function(){URL.revokeObjectURL(u);resolve
