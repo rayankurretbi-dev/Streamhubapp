@@ -1,3 +1,6 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>StreamHub</title>
@@ -41,6 +44,8 @@ header .wrap{display:flex;align-items:center;justify-content:space-between}
 @keyframes blk{0%,88%,100%{transform:scaleY(1)}92%{transform:scaleY(.1)}}
 [hidden]{display:none!important}
 </style>
+</head>
+<body>
 
 <div id="loading" aria-hidden="true">
   <svg viewBox="0 0 200 200">
@@ -180,6 +185,7 @@ sb.auth.onAuthStateChange(function(ev,s2){sess=s2;setTimeout(loadProfile,0)});
 function afterAuthChange(){
   $('auth-btn').hidden=false;$('auth-btn').textContent=prof?('Hi, '+prof.name):'Log in';
   if(!$('tab-me').hidden)renderMe();
+  hideLoader();
 }
 
 function becomeStreamer(){return sb.rpc('become_streamer').then(function(r){if(r.error)throw new Error(r.error.message);return loadProfile()})}
@@ -227,6 +233,7 @@ function renderFeed(){
         pe.appendChild(d);
       });
       var ge=$('feed-media');ge.textContent='';media.forEach(function(it){ge.appendChild(mediaTile(it))});
+      hideLoader();
     });
   });
 }
@@ -269,5 +276,55 @@ function shrink(file){return new Promise(function(resolve){
   if(file.type==='image/gif')return resolve(file);
   var img=new Image(),u=URL.createObjectURL(file);
   img.onload=function(){try{var r=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(function(b){URL.revokeObjectURL(u);resolve(b||file)},'image/jpeg',0.85)}catch(e){URL.function modCheck(file,kind){return modLoad().then(function(model){if(!model)return{blocked:false};return modFrame(file,kind).then(function(el){if(!el)return{blocked:false};
+  return model.classify(el).then(function(preds){var bad=preds.find(function(p){return(p.className==='Porn'||p.className==='Hentai')&&p.probability>MOD_THRESHOLD});return{blocked:!!bad}}).catch(function(){return{blocked:false}})})}).catch(function(){return{blocked:false}})}
+
+var EXT={'video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov','image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp'};
+var CLIPOK=['video/mp4','video/webm','video/quicktime'],IMGOK=['image/jpeg','image/png','image/gif','image/webp'];
+function shrink(file){return new Promise(function(resolve){
+  if(file.type==='image/gif')return resolve(file);
+  var img=new Image(),u=URL.createObjectURL(file);
+  img.onload=function(){try{var r=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(function(b){URL.revokeObjectURL(u);resolve(b||file)},'image/jpeg',0.85)}catch(e){URL.revokeObjectURL(u);resolve(file)}};
-  img.onerror=function(){URL.revokeObjectURL(u);resolve
+  img.onerror=function(){URL.revokeObjectURL(u);resolve(file)};
+  img.src=u;
+})}
+
+$('up-form').addEventListener('submit',function(e){
+  e.preventDefault();
+  var f=$('up-file').files[0],title=$('up-title').value.trim(),msg=$('up-msg');
+  if(!sess){openAuth('in');return}
+  if(!f){msg.textContent='Choose a file.';return}
+  var kind=CLIPOK.indexOf(f.type)>-1?'clip':(IMGOK.indexOf(f.type)>-1?'image':null);
+  if(!kind){msg.textContent='Unsupported file type.';return}
+  var maxBytes=(kind==='clip'?50:8)*1024*1024;
+  if(f.size>maxBytes){msg.textContent='File too large ('+(kind==='clip'?'50MB':'8MB')+' max).';return}
+  $('up-go').disabled=true;msg.textContent='Checking…';
+  modCheck(f,kind==='clip'?'video':'image').then(function(modResult){
+    if(modResult.blocked)throw new Error('This file was flagged by automatic content screening and cannot be uploaded.');
+    msg.textContent='Uploading…';
+    var prep=kind==='image'?shrink(f):Promise.resolve(f);
+    return prep.then(function(blob){
+      var ext=EXT[f.type]||'bin';
+      var path=sess.user.id+'/'+Date.now()+'_'+Math.random().toString(36).slice(2)+'.'+ext;
+      return sb.storage.from(CONFIG.bucket).upload(path,blob,{contentType:f.type,upsert:false}).then(function(r){
+        if(r.error)throw new Error(r.error.message);
+        return sb.from('uploads').insert({user_id:sess.user.id,kind:kind,title:title||null,path:path});
+      });
+    });
+  }).then(function(r){
+    if(r&&r.error)throw new Error(r.error.message);
+    $('up-form').reset();msg.textContent='';toast('Uploaded!');renderMe();
+  }).catch(function(er){
+    msg.textContent=er.message||'Upload failed.';
+  }).then(function(){$('up-go').disabled=false},function(){$('up-go').disabled=false});
+});
+
+function hideLoader(){var l=$('loading');if(l&&!l.classList.contains('out'))l.classList.add('out')}
+
+renderFeed();
+setTimeout(hideLoader,4000);
+})();
+</script>
+</body>
+</html>
